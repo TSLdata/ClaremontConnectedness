@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scripps and Mudd: ties to other colleges</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#33295c;--muted:#6f6994;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:'Fredoka',ui-rounded,'Nunito','Segoe UI',system-ui,sans-serif;color:var(--ink);background:#fff}
+#grid{max-width:1280px;margin:0 auto;padding:64px 20px 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:72px 28px}
+.panel{position:relative;aspect-ratio:1}
+.panel canvas{position:absolute;inset:0;width:100%;height:100%}
+.pill{position:absolute;z-index:1;top:-34px;left:50%;transform:translateX(-50%);background:#fff;border:2.5px solid var(--edge);border-radius:24px;padding:6px 18px;text-align:center;line-height:1.25;white-space:nowrap}
+.pill b{display:block;font-weight:600;font-size:clamp(.85rem,2.7vw,1.05rem)}
+.pill span{display:block;color:var(--muted);font-size:clamp(.7rem,2.2vw,.85rem)}
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<script>
+/* n = people in the college; i = ties inside it; on/oc = other colleges and their sizes (ring order);
+   e = cross-college ties, two numbers each: [person in this college, person in the ring] */
+const D={"S":{"n":468,"i":367,"on":["pomona","pitzer","mudd","cmc"],"oc":[554,446,418,324],"e":[205,594,359,104,160,595,408,72,167,1097,305,54,58,786,38,952,462,1104,454,590,55,980,7,899,440,1025,348,629,1,17,148,665,147,635,57,775,79,757,112,1076,96,854,62,913,142,40,426,656,55,676,35,792,154,28,53,744,91,843,52,387,46,545,33,735,380,99,56,1551,233,1475,200,614,385,1424,414,574,9,1016,455,612,36,1204,52,857,89,1649,287,556,34,1621,114,1427,394,97,215,18,463,42,273,597,37,669,74,983,66,1615,176,668,57,525,206,579,227,1089,136,1028,105,656,74,776,249,1443,209,130,465,17,181,1432,8,344,84,818,228,110,328,637,37,606,404,1006,94,557,149,1436,39,1513,29,563,198,113,11,1562,179,1006,448,65,50,1457,58,1684,58,1674,7,485,327,579,76,792,8,236,174,67,319,616,151,107,463,53,437,617,107,615,81,606,30,289,141,630,82,1303,22,1043,34,1046,234,74,17,618,12,621,68,563,263,1004,171,78,191,1016,33,767,319,607,63,183,345,1068,16,1126,43,729,259,1475,363,89,450,556,271,590,131,1025,145,608,99,1039,24,1460,347,1470,82,1563,22,1145,17,621,255,109,26,1004,298,72,92,1335,266,1006,435,18,20,751,67,1503,49,789,383,582,63,1721,161,571,453,574,80,190,343,1076,40,993,7,761,34,288,254,1472,428,1475,416,665,70,302,8,338,48,817,9,1012,52,340,113,556,358,71,405,1086,35,9,452,593,5,555,157,1063,23,563,35,79,327,81,231,68,239,27,17,1555,36,1082,180,569,269,31,283,1057,22,1671,88,250,196,595,4,851,53,567,65,1024,441,671,269,49,45,589,421,1440,32,204,443,641,58,1592,406,1076,132,1464,65,259,196,635,34,1057,350,1081,465,50,7,697,34,1580,0,845,117,569,224,1066,24,1650,204,565,130,1105,449,1004,14,727,127,560,292,613,433,631,35,241,7,677,64,284,7,187,352,1087,349,42,37,52,383,606,34,1182,63,199,8,52,64,1586,1,164,107,83,411,1018,291,630,37,633,88,1530,229,107,226,116,122,1082,220,655,302,1061,90,962,354,626,64,567,2,147,262,670,200,631,70,619,48,794,270,1440,9,1684,161,620,339,602,457,560,361,632,438,78,368,1478,241,99,218,644,84,1024,40,837,84,741,317,569,282,613,346,1047,244,74,82,1727,349,53,253,670,81,856,133,1475,172,118,7,406,148,570,331,610,205,597,389,92,48,734,81,582,68,984,65,998,84,1087,95,590,359,603,276,1024,443,1020,39,1580,406,1030,161,90,65,95,316,1458,410,1024,74,765,69,760,225,1075,18,217,415,555,129,1086,337,561,50,1604,53,825,29,644,89,1537,17,18,423,96,447,1448,350,1030,350,1076,9,965,90,690,30,670,29,742,102,45,84,261,144,663,427,57,74,845,8,959,73,1543,464,646,465,1006,9,1469,91,922,75,1196,48,766,242,66,49,634,391,1089,47,1449,94,1091,351,636,430,1461]},"M":{"n":418,"i":410,"on":["pomona","pitzer","scripps","cmc"],"oc":[554,446,468,324],"e":[227,1522,97,1167,104,1462,1,1588,25,1440,70,756,76,1112,212,1498,24,946,57,1568,50,624,62,1767,16,1009,204,1036,184,85,102,1484,237,637,83,571,89,1227,195,587,28,1136,256,568,24,1693,9,1747,36,939,6,1404,6,1179,35,771,66,255,92,1670,78,1558,99,1750,198,1502,303,1082,160,639,43,1022,46,1034,60,53,35,826,9,331,47,1749,80,195,123,36,4,1263,16,1191,77,689,0,1624,24,741,68,1345,126,1016,29,1752,25,1131,39,1099,118,9,55,30,263,1489,145,1022,4,1026,335,1092,6,1266,270,28,6,623,93,562,76,1343,25,907,49,830,377,644,28,1494,12,1009,86,1405,138,637,190,643,63,1157,89,1778,82,1036,57,1283,16,1734,381,619,24,1065,72,399,76,1406,79,9,48,307,36,632,57,1034,6,726,81,1350,327,635,94,610,66,1224,415,667,105,1130,42,365,31,610,4,1449,260,85,199,1520,87,1352,320,632,362,9,182,1034,104,1514,370,1469,308,1489,48,1770,18,1411,405,632,16,1519,191,571,93,985,118,1,226,50,82,1122,61,1302,70,952,227,1510,215,667,20,819,66,44,16,1608,24,1084,207,1509,91,9,80,235,47,1346,265,1497,307,57,68,422,49,1741,252,1523,70,958,78,1607,8,233,87,1084,77,398,402,1498,24,1276,20,1443,30,1406,1,1643,29,184,24,1410,337,621,75,1225,86,1129,320,639,30,1350,76,1350,257,1505,249,9,50,591,21,970,6,1465,196,1075,291,610,89,1391,63,1586,91,1094,88,788,87,399]}};
+const C={pomona:{n:'Pomona',f:'#8da2f2',e:'#5c6fc9'},pitzer:{n:'Pitzer',f:'#f8b183',e:'#d9793e'},
+  mudd:{n:'Mudd',f:'#f6d070',e:'#c99a1c',d:'#e0b440',s:'#b98a14'},scripps:{n:'Scripps',f:'#8fd3ac',e:'#3f9f6f',d:'#62b78d',s:'#3f9f6f'},cmc:{n:'CMC',f:'#f19ab9',e:'#cc5f86'}};
+const G=[{k:'S',id:'scripps'},{k:'M',id:'mudd'}];
+const grid=document.getElementById('grid'), GAP=8*Math.PI/180, R0=330, R1=490, FONT='600 24px Fredoka, ui-rounded, system-ui, sans-serif';
+const draws=[];
+
+G.forEach(gg=>{
+  const d=D[gg.k], g=C[gg.id], n=d.n, cross=d.e.length/2, others=d.oc.reduce((a,b)=>a+b,0);
+  /* Freeman's S: (expected cross-college ties - observed) / expected, for ties touching this college */
+  const crossPairs=n*others, Ex=(d.i+cross)*crossPairs/(n*(n-1)/2+crossPairs), S=(Ex-cross)/Ex;
+
+  const p=document.createElement('div');p.className='panel';p.style.setProperty('--edge',g.e);
+  const pill=document.createElement('div');pill.className='pill';
+  pill.innerHTML=`<b>${g.n} · Freeman S = ${S.toFixed(2)}</b><span>${cross} ties to other colleges, vs. ${Math.round(Ex)} expected by chance</span>`;
+  const c=document.createElement('canvas');c.width=c.height=1400;
+  p.append(pill,c);grid.appendChild(p);
+
+  /* this college in the middle; each other college is a sector of the outer ring */
+  const rc=240*Math.sqrt(n/468);
+  const fx=i=>500+rc*Math.sqrt((i+.5)/n)*Math.cos(i*2.39996), fy=i=>500+rc*Math.sqrt((i+.5)/n)*Math.sin(i*2.39996);
+  const total=2*Math.PI-d.oc.length*GAP, O=[], sec=[];let a0=-Math.PI/2+GAP/2;
+  d.oc.forEach((cnt,s)=>{const w=total*cnt/others;sec.push({a0,w,id:d.on[s]});
+    for(let k=0;k<cnt;k++){const u=(k+.5)/cnt, a=a0+w*((k*.61803)%1), r=Math.sqrt(R0*R0+(R1*R1-R0*R0)*u);O.push([500+r*Math.cos(a),500+r*Math.sin(a),d.on[s]])}
+    a0+=w+GAP});
+
+  draws.push(()=>{
+    const x=c.getContext('2d');x.setTransform(1.2,0,0,1.2,100,100);x.clearRect(-100,-100,1200,1200);x.lineCap='round';
+
+    /* possible ties: a random sample between this college and the others, in faint gray */
+    let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+    x.strokeStyle='rgba(110,106,140,.15)';x.lineWidth=.6;x.beginPath();
+    for(let k=0;k<3500;k++){const i=Math.floor(rnd()*n),j=Math.floor(rnd()*others);
+      x.moveTo(fx(i),fy(i));x.lineTo(O[j][0],O[j][1]);if(k%250===249){x.stroke();x.beginPath()}}
+    x.stroke();
+
+    /* ties that exist, in colour */
+    x.strokeStyle=g.e;x.globalAlpha=.68;x.lineWidth=2.2;x.beginPath();
+    for(let t=0;t<d.e.length;t+=2){const o=O[d.e[t+1]];x.moveTo(fx(d.e[t]),fy(d.e[t]));x.lineTo(o[0],o[1])}
+    x.stroke();x.globalAlpha=1;
+
+    /* people */
+    O.forEach(o=>{x.beginPath();x.arc(o[0],o[1],2.8,0,6.2832);x.fillStyle=C[o[2]].f;x.fill();x.strokeStyle=C[o[2]].e;x.lineWidth=.6;x.stroke()});
+    for(let i=0;i<n;i++){x.beginPath();x.arc(fx(i),fy(i),7,0,6.2832);x.fillStyle=g.d;x.fill();x.strokeStyle=g.s;x.lineWidth=1.8;x.stroke()}
+
+    /* sector names */
+    x.font=FONT;x.textAlign='center';x.textBaseline='middle';
+    sec.forEach(s=>{const a=s.a0+s.w/2;x.fillStyle=C[s.id].e;x.fillText(C[s.id].n,500+522*Math.cos(a),500+522*Math.sin(a))});
+  });
+});
+const redraw=()=>draws.forEach(f=>f());
+redraw();
+if(document.fonts&&document.fonts.load)document.fonts.load(FONT).then(redraw);
+</script>
+</body>
+</html>

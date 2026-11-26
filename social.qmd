@@ -1,0 +1,296 @@
+---
+title: "social connectedness"
+format: pdf
+editor: visual
+---
+
+
+```{r}
+library(tidyverse)
+library(igraph)
+
+```
+```{r}
+raw <- read_csv("people.csv", col_types = cols(.default = col_character())) %>%
+  rename(ego_code = code, ego_name = name, ego_college = college)
+
+# Node table (the ego row is the authority for each person's college)
+nodes <- raw %>%
+  select(code = ego_code, person_name = ego_name, college = ego_college)
+stopifnot(!anyDuplicated(nodes$code))
+
+edges <- raw %>%
+  pivot_longer(starts_with("friend_"),
+               names_to = c("slot", ".value"),
+               names_pattern = "friend_(\\d+)_(code|name|college)") %>%
+  filter(!is.na(code)) %>%
+  transmute(from = ego_code, to = code, stated_college = college) %>%
+  filter(from != to) %>%                       # drop self-ties
+  distinct(from, to, .keep_all = TRUE)         # drop duplicate nominations
+
+
+edges %>%
+  left_join(nodes, by = c("to" = "code")) %>%
+  filter(stated_college != college) %>%
+  print()
+
+g_dir <- graph_from_data_frame(edges %>% select(from, to),
+                               directed = TRUE, vertices = nodes)
+g_und <- as_undirected(g_dir, mode = "collapse")
+
+cat("Nodes:", vcount(g_und), " Directed ties:", ecount(g_dir),
+    " Undirected ties:", ecount(g_und), "\n")
+
+all_levels <- sort(unique(nodes$college))
+```
+
+```{r}
+# functions
+
+# Within-group density (Wasserman & Faust): observed internal ties / possible
+within_density <- function(g, grp) {
+  sapply(levels(grp), function(k) {
+    edge_density(induced_subgraph(g, which(grp == k)))
+  })
+}
+
+# Clustering (Watts & Strogatz): global transitivity and mean local clustering.
+# Mean local is reported two ways because most nodes have degree < 2:
+#   _all   = nodes with degree < 2 counted as 0
+#   _deg2  = nodes with degree < 2 excluded
+clust <- function(g) {
+  loc <- transitivity(g, type = "local")       # NA for degree < 2
+  c(transitivity = transitivity(g, type = "global"),
+    local_all    = mean(replace(loc, is.na(loc), 0)),
+    local_deg2   = mean(loc, na.rm = TRUE))
+}
+
+# Mixing matrix (undirected): diagonal = 2 x internal ties
+mix_matrix <- function(el, lab, K) {
+  idx <- (lab[el[, 1]] - 1L) * K + lab[el[, 2]]
+  M <- matrix(tabulate(idx, nbins = K * K), K, K, byrow = TRUE)
+  M + t(M)
+}
+mix_matrix_dir <- function(el, lab, K) {
+  idx <- (lab[el[, 1]] - 1L) * K + lab[el[, 2]]
+  matrix(tabulate(idx, nbins = K * K), K, K, byrow = TRUE)
+}
+
+seg_stats <- function(M, n_g) {
+  K <- length(n_g)
+  m <- sum(M) / 2
+  internal <- diag(M) / 2
+  cross_g  <- rowSums(M) - diag(M)             # cross-group ties per group
+  N <- sum(n_g)
+
+  # Newman (2002): observed within-group mixing vs. chance (tie-end shares)
+  e <- M / sum(M); a <- rowSums(e)
+  newman_r <- (sum(diag(e)) - sum(a^2)) / (1 - sum(a^2))
+
+  # Freeman (1978): expected cross-group ties if the m ties were spread
+  # uniformly over all possible pairs (depends on group sizes only)
+  tot_pairs   <- choose(N, 2)
+  cross_pairs <- tot_pairs - sum(choose(n_g, 2))
+  Ex <- m * cross_pairs / tot_pairs
+  freeman_S <- (Ex - (m - sum(internal))) / Ex
+
+  # Per-group Freeman: ties incident to group g
+  inc_pairs <- choose(n_g, 2) + n_g * (N - n_g)
+  cross_pairs_g <- n_g * (N - n_g)
+  Ex_g <- (internal + cross_g) * cross_pairs_g / inc_pairs
+  freeman_g <- (Ex_g - cross_g) / Ex_g
+
+  dens <- internal / choose(n_g, 2)
+  names(dens) <- paste0("density_", names(n_g))
+  names(freeman_g) <- paste0("freeman_", names(n_g))
+  c(dens, freeman_g, newman_r = newman_r, freeman_S = freeman_S)
+}
+
+seg_stats_dir <- function(M, n_g, r_g) {
+  m <- sum(M); N <- sum(n_g)
+  internal <- diag(M)
+  out_g <- rowSums(M); in_g <- colSums(M)
+
+  # Within-group density: plain, and respondent-adjusted
+  dens      <- internal / (n_g * (n_g - 1))
+  dens_resp <- internal / (r_g * (n_g - 1))
+
+  # Newman (2002), directed
+  e <- M / m; a <- rowSums(e); b <- colSums(e)
+  newman_r <- (sum(diag(e)) - sum(a * b)) / (1 - sum(a * b))
+
+  # Freeman (1978), directed: expected cross-group ties over ordered pairs
+  tot_pairs   <- N * (N - 1)
+  cross_pairs <- tot_pairs - sum(n_g * (n_g - 1))
+  Ex <- m * cross_pairs / tot_pairs
+  freeman_S <- (Ex - (m - sum(internal))) / Ex
+
+  # Per-group Freeman for outgoing and incoming ties
+  exp_out <- out_g * (N - n_g) / (N - 1)
+  exp_in  <- in_g  * (N - n_g) / (N - 1)
+  freeman_out <- (exp_out - (out_g - internal)) / exp_out
+  freeman_in  <- (exp_in  - (in_g  - internal)) / exp_in
+
+  nm <- names(n_g)
+  c(setNames(dens,        paste0("dens_",        nm)),
+    setNames(dens_resp,   paste0("dens_resp_",   nm)),
+    setNames(freeman_out, paste0("freeman_out_", nm)),
+    setNames(freeman_in,  paste0("freeman_in_",  nm)),
+    newman_r = newman_r, freeman_S = freeman_S)
+}
+
+fagiolo <- function(g) {
+  A <- as(as_adjacency_matrix(g, sparse = TRUE), "generalMatrix")
+  S <- A + t(A)
+  num   <- rowSums((S %*% S) * S)               # diag(S^3), S is symmetric
+  d_tot <- rowSums(A) + colSums(A)
+  d_bi  <- rowSums(A * t(A))                    # reciprocated ties
+  den   <- 2 * (d_tot * (d_tot - 1) - 2 * d_bi)
+  C <- ifelse(den > 0, num / den, NA)
+  c(local_all  = mean(replace(C, is.na(C), 0)), # undefined nodes counted as 0
+    local_def  = mean(C, na.rm = TRUE))         # undefined nodes excluded
+}
+```
+
+```{r}
+# undirected analysis
+
+analyze <- function(g, n_perm = 2000, n_perm_clust = 500, n_rewire = 200) {
+  grp <- factor(V(g)$college, levels = all_levels)
+  K   <- nlevels(grp)
+  lab <- as.integer(grp)
+  n_g <- setNames(as.vector(table(grp)), levels(grp))
+  el  <- as_edgelist(g, names = FALSE)
+
+  # ---- 3a. Within-group density, Newman r, Freeman S (+ permutation test)
+  obs <- seg_stats(mix_matrix(el, lab, K), n_g)
+
+  # Cross-check against igraph's own implementation
+  stopifnot(isTRUE(all.equal(unname(obs["newman_r"]),
+              assortativity_nominal(g, types = lab, directed = FALSE))))
+
+  perm <- replicate(n_perm,
+                    seg_stats(mix_matrix(el, sample(lab), K), n_g))
+  mu <- rowMeans(perm); sdv <- apply(perm, 1, sd)
+  seg_tab <- data.frame(observed = obs, null_mean = mu, null_sd = sdv,
+                        z = (obs - mu) / sdv,
+                        p_upper = (1 + rowSums(perm >= obs)) / (n_perm + 1))
+
+  # ---- 3b. Clustering
+  C_net <- clust(g)
+
+  # Per group, internal ties only (induced subgraph)
+  C_int <- t(sapply(levels(grp),
+                    function(k) clust(induced_subgraph(g, which(grp == k)))))
+
+  # Per group, using the full network (triangles may cross groups)
+  loc_full <- transitivity(g, type = "local")
+  loc_full[is.na(loc_full)] <- 0
+  C_full <- tapply(loc_full, grp, mean)
+
+  # Label-permutation test: is internal transitivity higher than for
+  # random groups of the same sizes?
+  trans_int <- function(lab_vec) {
+    sapply(seq_len(K), function(k)
+      transitivity(induced_subgraph(g, which(lab_vec == k)), type = "global"))
+  }
+  obs_t  <- trans_int(lab)
+  perm_t <- replicate(n_perm_clust, trans_int(sample(lab)))
+  clust_perm <- data.frame(
+    group = levels(grp), observed = obs_t,
+    null_mean = rowMeans(perm_t, na.rm = TRUE),
+    p_upper = (1 + rowSums(perm_t >= obs_t, na.rm = TRUE)) / (n_perm_clust + 1))
+
+  # Watts-Strogatz style baseline: degree-preserving random rewiring
+  rw <- t(replicate(n_rewire, {
+    gr <- rewire(g, keeping_degseq(niter = 10 * ecount(g)))
+    clust(gr)
+  }))
+
+  list(n_g = n_g, seg = seg_tab,
+       clust_network = C_net, clust_internal = C_int,
+       clust_full_local = C_full, clust_perm = clust_perm,
+       clust_rewired_mean = colMeans(rw, na.rm = TRUE))
+}
+
+res <- analyze(g_und)
+options(digits = 4)
+print(res$n_g)
+print(res$seg) # density, freeman, newman for within group density
+print(res$clust_network) # transitivity: 0.12901     mean local clustering w/ deg <2 counted as 0: 0.08848     mean local clustering w/ def <2 excluded 0.22220 
+print(res$clust_internal)
+print(res$clust_full_local)
+print(res$clust_perm)
+print(res$clust_rewired_mean)
+
+```
+
+```{r}
+# permutation graph
+perm_transitivity <- function(g, n_perm = 2000, seed = 42) {
+  set.seed(seed)
+  grp <- factor(V(g)$college, levels = all_levels)
+  lab <- as.integer(grp)
+  K   <- nlevels(grp)
+
+  # transitivity of each group's internal subgraph, for a given labelling
+  trans_int <- function(l) {
+    vapply(seq_len(K), function(k)
+      transitivity(induced_subgraph(g, which(l == k)), type = "global"),
+      numeric(1))
+  }
+
+  obs  <- setNames(trans_int(lab), levels(grp))
+  perm <- t(replicate(n_perm, trans_int(sample(lab))))   # n_perm x K matrix
+  colnames(perm) <- levels(grp)
+  list(obs = obs, perm = perm)
+}
+
+res_t <- perm_transitivity(g_und, n_perm = 2000)   # may take a few minutes
+
+null_df <- as.data.frame(res_t$perm) %>%
+  pivot_longer(everything(), names_to = "college", values_to = "null")
+obs_df  <- data.frame(college = names(res_t$obs), observed = unname(res_t$obs))
+
+null_df <- null_df %>%
+  left_join(obs_df, by = "college") %>%
+  mutate(tail = !is.na(null) & null >= observed)
+
+summ <- null_df %>%
+  group_by(college) %>%
+  summarise(observed  = first(observed),
+            null_mean = mean(null, na.rm = TRUE),
+            null_sd   = sd(null, na.rm = TRUE),
+            q95       = quantile(null, 0.95, na.rm = TRUE),
+            n_valid   = sum(!is.na(null)),
+            p_upper   = (1 + sum(null >= observed, na.rm = TRUE)) / (1 + n_valid),
+            p_lower   = (1 + sum(null <= observed, na.rm = TRUE)) / (1 + n_valid),
+            .groups   = "drop") %>%
+  mutate(z = (observed - null_mean) / null_sd)
+print(summ)
+
+nice <- c(cmc     = "Claremont McKenna",
+          mudd    = "Harvey Mudd",
+          pitzer  = "Pitzer",
+          pomona  = "Pomona",
+          scripps = "Scripps")
+
+fill_cols <- c(null = "grey85", pomona = "#20438F", pitzer = "#f68712",
+               mudd = "#edaa00", scripps = "#33715a", cmc = "#980113")
+
+ggplot(null_df, aes(x = null)) +
+  geom_histogram(aes(fill = ifelse(tail, college, "null")),
+                 bins = 50, colour = "white", linewidth = 0.2, na.rm = TRUE) +
+  geom_vline(data = summ, aes(xintercept = observed, colour = college),
+             linewidth = .5) +
+  scale_fill_manual(values = fill_cols, guide = "none") +
+  scale_colour_manual(values = fill_cols, guide = "none") +
+  facet_wrap(~ college, scales = "free_y", ncol = 3, labeller = as_labeller(nice)) +
+  labs(x = "Permuted Transitivity: observed marked",
+       y = "Number of shuffles") +
+  theme_minimal() +
+  theme(text = element_text(family = "Palatino"),
+      axis.title.x = element_text(margin = margin(t = 15)),
+      axis.title.y = element_text(margin = margin(r = 10)))
+```
+

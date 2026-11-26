@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Who names whom</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--b1:#fdf2f0;--b2:#f2f5fd;--b3:#ecf8f0;--ink:#33295c;--muted:#6f6994;--dot:#e6d8ee;--pill:#ffffff;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--b1:#2a2033;--b2:#1f2338;--b3:#1d2d2c;--ink:#ece8ff;--muted:#a9a3cf;--dot:#3a3350;--pill:#2d2745}}
+:root[data-theme="dark"]{color-scheme:dark;--b1:#2a2033;--b2:#1f2338;--b3:#1d2d2c;--ink:#ece8ff;--muted:#a9a3cf;--dot:#3a3350;--pill:#2d2745}
+*{box-sizing:border-box}
+:root:root{color-scheme:light;--ink:#33295c;--pill:#fff}
+body{margin:0;min-height:100vh;font-family:'Fredoka',ui-rounded,'Nunito','Segoe UI',system-ui,sans-serif;color:var(--ink);
+  background:#fff}
+header{max-width:980px;margin:0 auto;padding:28px 20px 0}
+h1{margin:0;font-size:clamp(1.5rem,4vw,2.1rem);font-weight:600}
+header p,footer{color:var(--muted);line-height:1.5;margin:6px 0 0;max-width:68ch;font-size:.95rem}
+svg{display:block;width:100%;max-width:980px;margin:0 auto;height:auto}
+footer{max-width:980px;margin:0 auto;padding:0 20px 32px}
+.edge{transition:opacity .2s;fill:none;stroke-linecap:round}.edge.dim{opacity:.07}
+.pill text{font-weight:600;font-size:21px;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.node{cursor:pointer}
+</style>
+</head>
+<body>
+<svg id="viz" viewBox="0 0 1000 900" role="img" aria-label="Network of five colleges showing within-college and cross-college friend nominations"></svg>
+
+<script>
+/* ---- DATA: edit here. MATRIX[from][to] = nominations from one college to another ---- */
+const COLLEGES=[
+  {name:'Pomona', fill:'#8da2f2', edge:'#5c6fc9'},
+  {name:'Pitzer', fill:'#f8b183', edge:'#d9793e'},
+  {name:'Mudd',   fill:'#f6d070', edge:'#c99a1c'},
+  {name:'Scripps',fill:'#8fd3ac', edge:'#3f9f6f'},
+  {name:'CMC',    fill:'#f19ab9', edge:'#cc5f86'}];
+const MATRIX=[[561,44,13,49,16],
+              [64,426,24,79,19],
+              [15,22,433,47,21],
+              [30,66,12,389,26],
+              [25,16,16,22,244]];
+
+/* ---- layout and scales ---- */
+const NS='http://www.w3.org/2000/svg', CX=500, CY=500, R=330, RMAX=96, ARCH=.14;   // ARCH: how far lines bow (0 = straight)
+const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const svg=document.getElementById('viz');
+const K=COLLEGES.length, within=MATRIX.map((r,i)=>r[i]);
+const maxWithin=Math.max(...within);
+let maxCross=0;MATRIX.forEach((r,i)=>r.forEach((v,j)=>{if(i<j)maxCross=Math.max(maxCross,v+MATRIX[j][i])}));
+const node=COLLEGES.map((c,i)=>{const a=(-90+72*i)*Math.PI/180;
+  return {...c,i,x:CX+R*Math.cos(a),y:CY+R*Math.sin(a),n:within[i],r:RMAX*Math.sqrt(within[i]/maxWithin)}});
+
+const defs=el('defs',{},svg), gNodes=el('g',{},svg), gEdges=el('g',{},svg), gPills=el('g',{},svg);
+
+/* ---- nodes: translucent disc + one dot per within-college nomination ---- */
+node.forEach(d=>{
+  const g=el('g',{class:'node'},gNodes);
+  el('circle',{cx:d.x,cy:d.y,r:d.r,fill:d.fill,'fill-opacity':.28,stroke:d.edge,'stroke-opacity':.55,'stroke-width':2,'stroke-dasharray':'5 4'},g);
+  for(let k=0;k<d.n;k++){
+    const rr=d.r*0.93*Math.sqrt((k+.5)/d.n), t=k*2.39996;
+    el('circle',{cx:d.x+rr*Math.cos(t),cy:d.y+rr*Math.sin(t),r:2.1,fill:d.fill,stroke:d.edge,'stroke-opacity':.7,'stroke-width':.8},g);
+  }
+  g.addEventListener('pointerenter',()=>edges.forEach(e=>e.el.classList.toggle('dim',e.a!==d.i&&e.b!==d.i)));
+  g.addEventListener('pointerleave',()=>edges.forEach(e=>e.el.classList.remove('dim')));
+});
+
+/* ---- undirected cross-college edges (4 touch each node); bow = ARCH x chord length ---- */
+const edges=[];
+node.forEach(a=>node.forEach(b=>{
+  if(b.i<=a.i)return;   // one line per pair
+  const v=MATRIX[a.i][b.i]+MATRIX[b.i][a.i], t=v/maxCross;   // A names B + B names A
+  const dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy);
+  const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+  let nx=-dy/L, ny=dx/L; if(nx*(CX-mx)+ny*(CY-my)>0){nx=-nx;ny=-ny}   // always arch away from the centre
+  const cp={x:mx+nx*ARCH*L, y:my+ny*ARCH*L};   // arch outward
+  const edgePt=(n)=>{const ux=cp.x-n.x,uy=cp.y-n.y,m=Math.hypot(ux,uy);return {x:n.x+ux/m*n.r,y:n.y+uy/m*n.r}};
+  const s=edgePt(a), e=edgePt(b), id=`g${a.i}_${b.i}`;
+  const gr=el('linearGradient',{id,gradientUnits:'userSpaceOnUse',x1:s.x,y1:s.y,x2:e.x,y2:e.y},defs);
+  el('stop',{offset:0,'stop-color':a.edge},gr); el('stop',{offset:1,'stop-color':b.edge},gr);
+  const p=el('path',{class:'edge',d:`M${s.x},${s.y} Q${cp.x},${cp.y} ${e.x},${e.y}`,stroke:`url(#${id})`,
+    'stroke-width':3+22*t,'stroke-opacity':.3+.6*t},gEdges);
+  el('title',{},p).textContent=`${a.name} and ${b.name}: ${v} nominations (${MATRIX[a.i][b.i]} + ${MATRIX[b.i][a.i]})`;
+  edges.push({el:p,a:a.i,b:b.i});
+}));
+
+/* ---- label pills: "College · within-count" ---- */
+function pills(){
+  gPills.textContent='';
+  node.forEach(d=>{
+    const g=el('g',{class:'pill'},gPills);
+    const bg=el('rect',{rx:19,ry:19,fill:'var(--pill)',stroke:d.edge,'stroke-width':2.5},g);
+    const t=el('text',{x:d.x,y:d.y-d.r-2},g); t.textContent=`${d.name} · ${d.n}`;
+    const b=t.getBBox();
+    bg.setAttribute('x',b.x-16);bg.setAttribute('y',b.y-7);bg.setAttribute('width',b.width+32);bg.setAttribute('height',b.height+14);
+  });
+}
+pills(); if(document.fonts&&document.fonts.ready)document.fonts.ready.then(pills);
+</script>
+</body>
+</html>
