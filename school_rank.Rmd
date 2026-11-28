@@ -1,0 +1,226 @@
+---
+title: "School_Ranking"
+author: "Jessica"
+date: "2026-11-28"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Explanation Doc
+
+Main takeaway: Overall CMC was ranked the lowest and Scripps the highest.
+CMC viewed Pomona the highest and Pitzer the lowest. Mudd viewed Scripps the highest and CMC the lowest.
+ Pitzer viewed Scripps the highest and CMC the lowest. Pomona viewed Scripps the highest and CMC the lowest.
+ Scripps viewed Pitzer the highest and CMC the lowest.
+ The school with the most unanimous lowest ranking was Pitzer, with CMC recieveing an average rank of 3.55/4. This was closely followed by scripps low ranking of CMC at 3.45/4. The highest ranking was Pitzer's rating of Scripps at 1.54/4.
+ 
+I did not make any significant data cleaning decisions beside doing a pivot long.
+
+```{r}
+library(tidyverse)
+```
+
+# Load and Clean Data
+
+```{r}
+people <- read_csv("people.csv")
+people
+
+schools <- c("pomona", "cmc", "scripps", "mudd", "pitzer")
+
+long <- people %>%
+  mutate(respondent_id = row_number(), .before = 1) %>%
+  mutate(order = str_split(ranking, "\\s+")) %>%
+  pivot_longer(
+    starts_with("friends_"),
+    names_to = "target_college", names_prefix = "friends_",
+    values_to = "friends"
+  ) %>%
+  mutate(
+    # position in the ranking string; NA if the college wasn't ranked
+    rank           = map2_int(target_college, order, \(s, o) match(s, o)),
+    target_college = factor(target_college, levels = schools)
+  ) %>%
+  select(respondent_id, college, year, classes,
+         target_college, rank, respondent) %>%
+  filter(respondent == "yes") # only include actual respondents
+```
+
+# Summary Tables
+
+```{r}
+print(long %>%
+  filter(!is.na(rank)) %>%
+  group_by(college, target_college) %>% summarise(mean_rank = mean(rank), n = n()))
+
+print(long %>%
+  filter(!is.na(rank)) %>%
+  group_by(target_college) %>% summarise(mean_rank = mean(rank), n = n()))
+```
+
+
+# Average ranking overall
+
+```{r}
+
+cols <- c("pomona"= "#20438F", "pitzer" = "#f68712", "cmc" = "#980113", "scripps" = "#33715a", "mudd" = "#edaa00")
+
+
+overall_rank <- long %>% 
+  filter(!is.na(rank)) %>%
+  group_by(target_college) %>%
+  summarise(mean_rank = mean(rank), n = n()) %>%
+  ggplot(aes(x = reorder(target_college, mean_rank), y = mean_rank, fill = target_college)) +
+  scale_x_discrete(labels = c(
+    "scripps" = "First Place",
+    "pitzer" = "Second Place",
+    "pomona" = "Third Place",
+    "mudd" = "Fourth Place",
+    "cmc" = "Fifth Place"
+      )) +
+  geom_col() + scale_fill_manual(values = cols, name = "name_of_legend") + 
+  scale_y_reverse() +
+  theme_minimal() + 
+  theme(legend.position = "",
+        axis.title.x = element_text(margin = margin(t = 15)), 
+        axis.title.y = element_text(margin = margin(r = 10)), 
+        text = element_text(family = "Palatino")) + 
+  labs(x = "", y = "Average Ranking", title = "5c student rankings of the other colleges")
+
+overall_rank
+
+```
+
+# Average ranking by school
+
+```{r}
+scripps_rank <- long %>% 
+  filter(!is.na(rank)) %>%
+  filter(college == "scripps") %>%
+  group_by(target_college) %>% 
+  summarise(mean_rank = mean(rank), n = n()) %>%
+  ggplot(aes(x = reorder(target_college, mean_rank), y = mean_rank, fill = target_college)) +
+  scale_x_discrete(labels = c(
+    "pitzer" = "First Place",
+    "pomona" = "Second Place",
+    "mudd" = "Third Place",
+    "cmc" = "Fourth Place"
+      )) + 
+  geom_col() + scale_fill_manual(values = cols, name = "") + 
+  scale_y_reverse() +
+  theme_minimal() + 
+  theme(
+        axis.title.x = element_text(margin = margin(t = 15)), 
+        axis.title.y = element_text(margin = margin(r = 10)), 
+        text = element_text(family = "Palatino")) + 
+  labs(x = "", y = "Average Ranking", title = "Scripps student rankings of the other 5Cs")
+
+pomona_rank <- long %>% 
+  filter(!is.na(rank)) %>%
+  filter(college == "pomona") %>%
+  group_by(target_college) %>% 
+  summarise(mean_rank = mean(rank), n = n()) %>%
+  ggplot(aes(x = reorder(target_college, mean_rank), y = mean_rank, fill = target_college)) +
+  scale_x_discrete(labels = c(
+    "scripps" = "First Place",
+    "pitzer" = "Second Place",
+    "mudd" = "Third Place",
+    "cmc" = "Fourth Place"
+      )) + 
+  geom_col() + scale_fill_manual(values = cols, name = "") + 
+  scale_y_reverse() +
+  theme_minimal() + 
+  theme(
+        axis.title.x = element_text(margin = margin(t = 15)), 
+        axis.title.y = element_text(margin = margin(r = 10)), 
+        text = element_text(family = "Palatino")) + 
+  labs(x = "", y = "Average Ranking", title = "Pomona student rankings of the other 5Cs")
+
+
+pitzer_rank <- long %>% 
+  filter(!is.na(rank)) %>%
+  filter(college == "pitzer") %>%
+  group_by(target_college) %>% 
+  summarise(mean_rank = mean(rank), n = n()) %>%
+  ggplot(aes(x = reorder(target_college, mean_rank), y = mean_rank, fill = target_college)) +
+  scale_x_discrete(labels = c(
+    "scripps" = "First Place",
+    "pomona" = "Second Place",
+    "mudd" = "Third Place",
+    "cmc" = "Fourth Place"
+      )) + 
+  geom_col() + scale_fill_manual(values = cols, name = "") + 
+  scale_y_reverse() +
+  theme_minimal() + 
+  theme(
+        axis.title.x = element_text(margin = margin(t = 15)), 
+        axis.title.y = element_text(margin = margin(r = 10)), 
+        text = element_text(family = "Palatino")) + 
+  labs(x = "", y = "Average Ranking", title = "Pitzer student rankings of the other 5Cs")
+
+
+cmc_rank <- long %>% 
+  filter(!is.na(rank)) %>%
+  filter(college == "cmc") %>%
+  group_by(target_college) %>% 
+  summarise(mean_rank = mean(rank), n = n()) %>%
+  ggplot(aes(x = reorder(target_college, mean_rank), y = mean_rank, fill = target_college)) +
+  scale_x_discrete(labels = c(
+    "pomona" = "First Place",
+    "scripps" = "Second Place",
+    "mudd" = "Third Place",
+    "pitzer" = "Fourth Place"
+      )) + 
+  geom_col() + scale_fill_manual(values = cols, name = "") + 
+  scale_y_reverse() +
+  theme_minimal() + 
+  theme(
+        axis.title.x = element_text(margin = margin(t = 15)), 
+        axis.title.y = element_text(margin = margin(r = 10)), 
+        text = element_text(family = "Palatino")) + 
+  labs(x = "", y = "Average Ranking", title = "CMC student rankings of the other 5Cs")
+
+mudd_rank <- long %>% 
+  filter(!is.na(rank)) %>%
+  filter(college == "mudd") %>%
+  group_by(target_college) %>% 
+  summarise(mean_rank = mean(rank), n = n()) %>%
+  ggplot(aes(x = reorder(target_college, mean_rank), y = mean_rank, fill = target_college)) +
+  scale_x_discrete(labels = c(
+    "scripps" = "First Place",
+    "pitzer" = "Second Place",
+    "pomona" = "Third Place",
+    "cmc" = "Fourth Place"
+      )) +  
+  geom_col() + scale_fill_manual(values = cols, name = "") + 
+  scale_y_reverse() +
+  theme_minimal() + 
+  theme(
+        axis.title.y = element_text(margin = margin(r = 10)), 
+        text = element_text(family = "Palatino")) + 
+  labs(x = "", y = "Average Ranking", title = "Mudd student rankings of the other 5Cs")
+
+
+scripps_rank
+cmc_rank
+mudd_rank
+pomona_rank
+pitzer_rank
+
+```
+# Save visualizations
+
+```{r}
+ggsave("scripps_rank.png", plot = scripps_rank, device = "png", width = 8, height = 6)
+ggsave("cmc_rank.png", plot = cmc_rank, device = "png", width = 8, height = 6)
+ggsave("mudd_rank.png", plot = mudd_rank, device = "png", width = 8, height = 6)
+ggsave("pomona_rank.png", plot = pomona_rank, device = "png", width = 8, height = 6)
+ggsave("pitzer_rank.png", plot = pitzer_rank, device = "png", width = 8, height = 6)
+
+```
+
